@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>指甲病變 AI 辨識系統（NDD 專案）</title>
+<title>甲疾小助手 – 指甲病變辨識</title>
 <style>
   :root {
     --bg: #1e1e1e;
@@ -32,6 +32,7 @@
     padding: 0.7rem 1rem; margin: 0.9rem 0 0; font-size: 0.9rem;
   }
   .banner strong { color: var(--heading); }
+  .lead p { margin: 0.35rem 0; }
   .lead {
     background: #232323; border-left: 4px solid var(--heading);
     border-radius: 0 6px 6px 0; padding: 1rem 1.1rem; margin: 1.6rem 0;
@@ -75,129 +76,122 @@
 
   <p class="lang"><a href="index.en.html">English</a> ｜ 繁體中文</p>
 
-  <h1>指甲病變 AI 辨識系統（NDD 專案）</h1>
-  <p class="subtitle">Nail Disease Detection — YOLOv8 Cropping + EfficientNetV2-CBAM, served via LineBot</p>
-  <div class="banner">拍照就能初步判讀指甲病變 · <strong>分類評估 95% / 真實場景實測 86%</strong> · 端到端推論 1.5 秒 · LineBot + AWS 全端部署</div>
+  <h1>甲疾小助手 – 指甲病變辨識</h1>
 
-  <p class="lead">
-    用手機拍下指甲照片傳給 LineBot,系統自動裁切指甲區域、判別病變類型,並回傳<strong>初步判讀與就醫科別建議</strong>
-    —— 幫助不方便就醫或想先評估風險的使用者,減少延遲就醫時間。（輔助參考性質,非醫療診斷工具）
-  </p>
+  <div class="lead">
+    <p><strong>專案目的</strong>：使用者以 LINE 拍照上傳指甲照片後，取得病變類型的辨識結果與建議的就醫科別。</p>
+    <p><strong>做法是</strong>先自動裁切指甲區域再做分類，並檢查模型判讀時所依據的影像區域；模型轉檔後以 API 部署於 AWS，辨識結果存入資料庫。</p>
+    <p><strong>最終的效果是</strong>分類評估為 95%，實際拍攝情境的測試為 86%。</p>
+  </div>
+  <p class="caption">個人專案｜2025/4｜資料以公開資料集為主，另有少量親友協助蒐集的照片｜服務已於展示結束後下線｜辨識結果僅供參考，非醫療診斷工具</p>
 
   <div class="btns">
-    <a class="btn primary" href="https://github.com/seancpc/NDD_Project">GitHub Repo</a>
+    <a class="btn primary" href="https://youtube.com/shorts/r9XvNVoSbjQ">▶ Demo 影片</a>
+    <a class="btn" href="https://github.com/seancpc/NDD_Project">原始碼(GitHub)</a>
   </div>
 
-  <h2>設計概念</h2>
+  <h2>這個專案的分工</h2>
+  <p>這個專案由我獨立完成，以下是其中由我判斷的三項決定：</p>
   <ul>
-    <li>幫助使用者初步判斷指甲病變情況</li>
-    <li>減少延遲就醫時間,提高治療效率</li>
-    <li>針對不方便就醫或想先評估風險的一般用戶</li>
+    <li><strong>類別的處理</strong>：21 種類別中有 15 種的照片各不到 30 張，我將這 15 種合併為一類，並將建議的就醫科別定為皮膚科</li>
+    <li><strong>資料的重建</strong>：檢查後發現模型判讀時並未關注指甲區域，因此我以人工標示指甲的位置、訓練裁切模型，將全部照片重建為只保留指甲後再重新訓練</li>
+    <li><strong>部署的方式</strong>：模型轉檔後以 API 提供服務，並與 LINE、資料庫串接，架設於 AWS</li>
   </ul>
 
-  <h2>專案簡介</h2>
-  <p>本專案針對指甲病變圖片進行分類:透過 <strong>YOLOv8 Nano</strong> 自動裁切指甲區域,接著使用 <strong>EfficientNetV2 + CBAM</strong> 模型進行病變判別,結果透過 LineBot 回傳診斷參考與建議。</p>
+  <h2>結果</h2>
+  <ul>
+    <li><strong>分類評估平均 95%；使用者以手機實際拍攝的照片測試為 86%。</strong></li>
+    <li>裁切指甲區域平均少於 200 ms，從上傳照片到回覆結果約 1.5 秒。</li>
+    <li>類別含健康指甲共 21 種，其中 15 種少見病變合併為一類，最終分為 7 類。</li>
+  </ul>
+  <img class="shot" src="Result.png" alt="分類評估結果">
+  <p class="caption">分類評估結果(平均 95%)。</p>
+  <img class="shot" src="Test.png" alt="實際拍攝情境的測試結果">
+  <p class="caption">實際拍攝情境的測試結果(86%)。</p>
 
   <h2>系統架構</h2>
   <pre>
-   用戶 LineBot 上傳指甲照片
+   使用者以 LINE 上傳指甲照片
             │
             ▼
    Nginx 反向代理(AWS EC2)
             │
             ▼
-   FastAPI + Uvicorn App Server
+   FastAPI + Uvicorn
             │
             ▼
-   YOLOv8 Nano 自動裁切指甲區域      ← 只保留指甲,排除手指與背景
+   YOLOv8 Nano 自動裁切指甲區域      ← 只保留指甲，排除手指與背景
             │
             ▼
-   EfficientNetV2-M + CBAM 分類(ONNX) ← 病變類別判別
+   EfficientNetV2-M + CBAM 分類(ONNX) ← 判別病變類別
             │
             ▼
-   MySQL(AWS RDS)紀錄結果
+   MySQL(AWS RDS)記錄結果
             │
             ▼
-   LineBot FlexMessage 回傳判讀 + 就醫科別建議</pre>
-  <img class="shot" src="System_Architecture.png" alt="NDD 專案系統架構圖">
-  <p class="caption">系統架構:前後端分離,Nginx 反向代理 + FastAPI 推論服務 + MySQL 紀錄。</p>
+   LINE 回傳辨識結果與建議的就醫科別</pre>
+  <img class="shot" src="System_Architecture.png" alt="甲疾小助手的系統架構圖">
+  <p class="caption">系統架構：Nginx 反向代理、FastAPI 的推論服務與 MySQL 的紀錄。</p>
+
+  <h2>開發過程</h2>
+
+  <h3>1. 模型的選擇</h3>
+  <p>依 EfficientNetV2 論文的比較，這個模型的參數較少、準確率較高，訓練速度可達其他模型的 5 到 11 倍，因此選用。</p>
+  <img class="shot" src="EfficientNetV2.png" alt="EfficientNetV2 與其他模型的比較">
+  <p class="caption">EfficientNetV2 與其他模型的參數量與準確率比較(取自論文)。</p>
+
+  <h3>2. 少見病變的照片不足</h3>
+  <p>含健康指甲的 21 種類別中，有 15 種少見病變的照片各不到 30 張，因此將這 15 種合併為「少見特殊病變」一類，建議的就醫科別定為這些病變較常看診的皮膚科。</p>
+  <img class="shot" src="Count.png" alt="常見與少見病變的照片數量">
+  <p class="caption">常見與少見病變的照片數量。</p>
+
+  <h3>3. 合併後的 7 類仍不平衡</h3>
+  <p>模型偏向照片較多的類別，因此使用 Focal Loss 加大少數類別的權重。</p>
+
+  <h3>4. 檢查模型判讀時所依據的區域</h3>
+  <p>以 Score-CAM 顯示模型關注的區域，結果發現模型並未關注指甲。因此將照片上傳至 Roboflow 以人工標示指甲區域，以標示的結果訓練 YOLOv8，再用這個模型將全部照片重建為只保留指甲，最後以重建後的照片重新訓練分類模型。</p>
+  <img class="shot" src="Score-CAM.png" alt="Score-CAM 顯示模型關注的區域">
+  <p class="caption">Score-CAM 顯示模型關注的區域。</p>
+  <img class="shot" src="Roboflow.png" alt="在 Roboflow 以人工標示指甲區域">
+  <p class="caption">在 Roboflow 以人工標示指甲區域。</p>
+
+  <h3>5. 特殊的拍攝角度與亮度下辨識不穩定</h3>
+  <p>使用 Mixup 與 CutMix 做資料擴增，改善特定情境下過度擬合的問題。</p>
+
+  <h3>6. 準確率超過 80% 後，特定類別仍容易誤判</h3>
+  <p>以 Confusion Matrix 分析後，發現末端黑色素瘤、杵狀指與凹陷指甲三類容易互相誤判，因此針對這三類補充照片。</p>
+  <img class="shot" src="Confusion_Matrix.png" alt="Confusion Matrix 的錯誤分析">
+  <p class="caption">Confusion Matrix：找出最容易互相誤判的類別。</p>
+
+  <h3>7. 檢視模型判斷的依據</h3>
+  <p>以 SHAP 對輸入的影像做遮罩分析，顯示模型認為重要的區域。</p>
+  <img class="shot" src="SHAP.png" alt="SHAP 顯示的重要區域">
+  <p class="caption">SHAP：像素層級的重要性。</p>
+
+  <h3>8. 使用者實際拍攝的照片準確率較低</h3>
+  <p>實際拍攝的照片與整理過的照片落差大，因此加入前處理，使用者上傳的照片先經 YOLOv8 Nano 裁切、只保留指甲的位置後再分類。</p>
+
+  <h3>9. 加入注意力模組</h3>
+  <p>加入 CBAM 注意力模組後，分類評估平均為 95%，實際拍攝情境的測試上升至 86%。</p>
+
+  <h2>限制與後續</h2>
+  <ul>
+    <li>辨識結果僅供參考，不能取代醫師的診斷。</li>
+    <li>15 種少見病變因照片不足合併為一類，無法進一步區分。</li>
+    <li>後續可在取得使用者同意後記錄每次的結果以追蹤變化，或加入附近診所的資訊。</li>
+    <li>同樣的流程(先裁切目標區域再分類，並檢查模型依據的區域)可用於其他以外觀辨識的題目，尚未驗證。</li>
+  </ul>
 
   <h2>使用技術</h2>
   <table>
     <tr><th>類別</th><th>技術堆疊</th></tr>
-    <tr><td>指甲偵測</td><td>YOLOv8 Nano(自動裁切指甲區域,平均 &lt; 200ms)</td></tr>
+    <tr><td>指甲偵測</td><td>YOLOv8 Nano(自動裁切指甲區域，平均少於 200 ms)</td></tr>
     <tr><td>病變分類</td><td>EfficientNetV2 + CBAM 注意力模組</td></tr>
-    <tr><td>訓練框架</td><td>PyTorch(Focal Loss、Mixup / CutMix 資料擴增)</td></tr>
-    <tr><td>可解釋性</td><td>Score-CAM、SHAP、Confusion Matrix 錯誤分析</td></tr>
-    <tr><td>後端部署</td><td>ONNX 模型匯出 + FastAPI + Uvicorn + Nginx,架設於 AWS EC2 / RDS(MySQL)</td></tr>
-    <tr><td>介面</td><td>LineBot + FlexMessage</td></tr>
+    <tr><td>訓練</td><td>PyTorch(Focal Loss、Mixup / CutMix 資料擴增)</td></tr>
+    <tr><td>判斷依據的檢查</td><td>Score-CAM、SHAP、Confusion Matrix</td></tr>
+    <tr><td>部署</td><td>ONNX 模型轉檔、FastAPI + Uvicorn + Nginx，架設於 AWS EC2 與 RDS(MySQL)</td></tr>
+    <tr><td>介面</td><td>LINE Bot + FlexMessage</td></tr>
   </table>
-
-  <h2>成效亮點</h2>
-  <ul>
-    <li><strong>分類評估準確率平均 95%,真實場景實測 86%</strong>(用戶手機實拍照片)。</li>
-    <li>YOLOv8 裁切平均耗時 &lt; 200ms,端到端推論總時間約 1.5 秒。</li>
-    <li>資料記錄可擴充為個人診斷歷史與追蹤系統。</li>
-  </ul>
-
-  <h2>範圍與後續</h2>
-  <ul>
-    <li>專案商業化後可再加入附近診所導航功能。</li>
-    <li>取得用戶同意後可建立個人病歷紀錄、追蹤變化。</li>
-    <li>擴充應用範圍至皮膚病變、傷口照護等外觀醫療辨識。</li>
-  </ul>
-
-  <h2>開發歷程</h2>
-  <p>開發過程不是「一路成功」,而是一連串「遇到問題 → 驗證 → 修正」。以下是幾個關鍵節點:</p>
-
-  <h3>① 專案整體架構怎麼規劃?</h3>
-  <p><strong>解決方式</strong>:採用前後端分離架構,透過 AWS EC2 部署 Nginx 作為反向代理,並以 FastAPI + Uvicorn 建立 App Server,整合 YOLOv8 進行圖像裁切與 EfficientNetV2-M 進行分類推論,最終結果寫入 MySQL 資料庫。兼具可擴充性、非同步處理能力與佈署效率,適用於資源有限的即時 AI 應用場景(架構圖見上方「系統架構」)。</p>
-
-  <h3>② 什麼樣的模型適合這個主題?</h3>
-  <p><strong>解決方式</strong>:根據 EfficientNetV2 論文,此模型參數少、準確率高,訓練速度可達其他模型的 5～11 倍,因此選用。</p>
-  <img class="shot" src="EfficientNetV2.png" alt="EfficientNetV2 模型比較">
-  <p class="caption">EfficientNetV2 與其他模型的參數量 / 準確率比較。</p>
-
-  <h3>③ 15 種罕見病變的照片各不到 30 張,怎麼辦?</h3>
-  <p><strong>解決方式</strong>:資料收集階段發現,含健康指甲的 21 種類別中有 15 種罕見病變樣本數 &lt; 30 張。將這 15 種整合為「少見特殊病變」單一分類,並將就醫科別指定為這些病變較常看診的皮膚科。</p>
-  <img class="shot" src="Count.png" alt="常見與少見病變資料分布">
-  <p class="caption">常見與少見病變的樣本數分布。</p>
-
-  <h3>④ 整合後 7 類資料仍不平衡,模型偏向多數類</h3>
-  <p><strong>解決方式</strong>:使用 Focal Loss 對少數類別加大權重,減少多數類別主導 loss 的情況。</p>
-
-  <h3>⑤ 模型真的在看「指甲」嗎?</h3>
-  <p><strong>解決方式</strong>:透過 Score-CAM 顯示模型關注的區域,檢驗其判斷是基於指甲病變,而不是手指背景。</p>
-  <img class="shot" src="Score-CAM.png" alt="Score-CAM 注意力視覺化">
-  <p class="caption">Score-CAM 視覺化模型關注區域。</p>
-
-  <h3>⑥ Score-CAM 顯示模型並未關注指甲區域!</h3>
-  <p><strong>解決方式</strong>:執行人工標註流程 —— 將資料圖片上傳至 Roboflow 人工標示指甲區域,以標註結果訓練 YOLOv8 模型,再用此模型將所有圖片資料重建(只保留指甲區域),最後以重建後的圖片重新訓練辨識模型。</p>
-  <img class="shot" src="Roboflow.png" alt="Roboflow 人工標註">
-  <p class="caption">Roboflow 人工標示指甲區域。</p>
-
-  <h3>⑦ 特殊拍攝角度、亮度變化下辨識不穩定</h3>
-  <p><strong>解決方式</strong>:應用 Mixup 與 CutMix 進行資料擴增,強化模型泛化能力,並解決特定場景下的 overfitting 問題。</p>
-
-  <h3>⑧ 準確率 80%+ 之後,特定類別仍容易誤判</h3>
-  <p><strong>解決方式</strong>:透過 Confusion Matrix 分析,發現模型容易誤判末端黑色素瘤、杵狀指與凹陷指甲,針對這三類進行樣本補強。</p>
-  <img class="shot" src="Confusion_Matrix.png" alt="Confusion Matrix 錯誤分析">
-  <p class="caption">Confusion Matrix:定位最容易互相誤判的類別。</p>
-
-  <h3>⑨ 如何檢視模型判斷的依據、提高可解釋性?</h3>
-  <p><strong>解決方式</strong>:導入 SHAP 對輸入圖像做遮罩分析,視覺化模型認為重要的影像區域,提升可信度與透明性。</p>
-  <img class="shot" src="SHAP.png" alt="SHAP 重要區域視覺化">
-  <p class="caption">SHAP:像素層級的重要性視覺化。</p>
-
-  <h3>⑩ 用戶實拍照片的準確率與處理好的圖片落差大</h3>
-  <p><strong>解決方式</strong>:額外加入前處理流程 —— 用戶上傳照片先經 YOLOv8 Nano 裁切、只保留指甲位置,確保辨識模型關注正確區域。</p>
-
-  <h3>⑪ 開發後期,準確率如何再向上突破?</h3>
-  <p><strong>解決方式</strong>:引入 CBAM 注意力模組強化模型特徵關注力,提升病灶區辨識準確性 —— 分類評估結果平均 <strong>95%</strong>,實測準確率上升至 <strong>86%</strong>。</p>
-  <img class="shot" src="Result.png" alt="分類評估結果">
-  <p class="caption">分類評估結果(平均 95%)。</p>
-  <img class="shot" src="Test.png" alt="實測準確率">
-  <p class="caption">真實場景實測準確率(86%)。</p>
 
   <footer>
     <a href="https://meadow-sky-dfe.notion.site/Sean-Chuang-AI-1ec37081de33803ea095efee6f45a142">← 返回作品集主頁</a>

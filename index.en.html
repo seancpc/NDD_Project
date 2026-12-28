@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nail Disease Detection System (NDD Project)</title>
+<title>Nail Helper – Nail Disease Recognition</title>
 <style>
   :root {
     --bg: #1e1e1e;
@@ -32,6 +32,7 @@
     padding: 0.7rem 1rem; margin: 0.9rem 0 0; font-size: 0.9rem;
   }
   .banner strong { color: var(--heading); }
+  .lead p { margin: 0.35rem 0; }
   .lead {
     background: #232323; border-left: 4px solid var(--heading);
     border-radius: 0 6px 6px 0; padding: 1rem 1.1rem; margin: 1.6rem 0;
@@ -75,131 +76,122 @@
 
   <p class="lang">English ｜ <a href="index.html">繁體中文</a></p>
 
-  <h1>Nail Disease Detection System (NDD Project)</h1>
-  <p class="subtitle">YOLOv8 Cropping + EfficientNetV2-CBAM Classification, served via LineBot</p>
-  <div class="banner">Snap a photo, get a preliminary nail-lesion read · <strong>95% evaluation / 86% real-world accuracy</strong> · 1.5 s end-to-end inference · full-stack LineBot deployment on AWS</div>
+  <h1>Nail Helper – Nail Disease Recognition</h1>
 
-  <p class="lead">
-    Take a photo of a nail and send it to the LineBot — the system automatically crops the nail region,
-    classifies the lesion type, and replies with a <strong>preliminary read plus a recommended medical specialty</strong>,
-    helping users who cannot easily visit a clinic assess risk earlier and reduce delayed care.
-    (For reference only; not a medical diagnostic tool.)
-  </p>
+  <div class="lead">
+    <p><strong>Purpose</strong>: after a user takes a photo of a nail and uploads it through LINE, they receive the recognized lesion type and a suggested medical specialty to visit.</p>
+    <p><strong>The approach</strong> is to crop the nail region automatically and then classify it, and to check which image regions the model bases its reading on. The model is converted and deployed on AWS as an API, and the results are stored in a database.</p>
+    <p><strong>The result</strong>: 95% in the classification evaluation, and 86% in tests with photos taken in real conditions.</p>
+  </div>
+  <p class="caption">Personal project ｜ Apr 2025 ｜ Data mainly from public datasets, plus a small number of photos collected with the help of friends and family ｜ The service was taken offline after the demonstration ｜ Results are for reference only, not a medical diagnostic tool</p>
 
   <div class="btns">
-    <a class="btn primary" href="https://github.com/seancpc/NDD_Project">GitHub Repo</a>
+    <a class="btn primary" href="https://youtube.com/shorts/r9XvNVoSbjQ">▶ Demo video</a>
+    <a class="btn" href="https://github.com/seancpc/NDD_Project">Source code (GitHub)</a>
   </div>
 
-  <h2>Design Concept</h2>
+  <h2>My Role in This Project</h2>
+  <p>I completed this project on my own. These are three decisions in it that I made:</p>
   <ul>
-    <li>Help users make a preliminary assessment of nail lesions.</li>
-    <li>Reduce delays in seeking care and improve treatment efficiency.</li>
-    <li>Target general users who cannot easily visit a clinic or want an early risk estimate.</li>
+    <li><strong>Handling the classes</strong>: 15 of the 21 classes had fewer than 30 photos each. I merged these 15 into one class and set the suggested specialty for it to dermatology.</li>
+    <li><strong>Rebuilding the data</strong>: a check showed that the model was not looking at the nail region when reading. So I marked the nail positions by hand, trained a cropping model, rebuilt all the photos to keep only the nail, and then retrained.</li>
+    <li><strong>Deployment</strong>: the model is converted and served as an API, connected to LINE and a database, and hosted on AWS.</li>
   </ul>
 
-  <h2>Overview</h2>
-  <p>The project classifies nail-lesion photos: <strong>YOLOv8 Nano</strong> automatically crops the nail region, then an <strong>EfficientNetV2 + CBAM</strong> model classifies the lesion, and the result is returned through LineBot with reference advice.</p>
+  <h2>Results</h2>
+  <ul>
+    <li><strong>95% on average in the classification evaluation; 86% in tests with photos users took on their phones.</strong></li>
+    <li>Cropping the nail region takes less than 200 ms on average, and about 1.5 seconds pass from uploading a photo to receiving the reply.</li>
+    <li>There are 21 classes including healthy nails. 15 rare lesion types were merged into one, giving 7 classes in the end.</li>
+  </ul>
+  <img class="shot" src="Result.png" alt="Classification evaluation results">
+  <p class="caption">Classification evaluation results (95% on average).</p>
+  <img class="shot" src="Test.png" alt="Test results with photos taken in real conditions">
+  <p class="caption">Test results with photos taken in real conditions (86%).</p>
 
-  <h2>System Architecture</h2>
+  <h2>Architecture</h2>
   <pre>
-   User uploads a nail photo via LineBot
+   User uploads a nail photo through LINE
             │
             ▼
    Nginx reverse proxy (AWS EC2)
             │
             ▼
-   FastAPI + Uvicorn app server
+   FastAPI + Uvicorn
             │
             ▼
-   YOLOv8 Nano auto-crops the nail             ← keeps only the nail, drops fingers/background
+   YOLOv8 Nano crops the nail region            ← keeps only the nail, leaves out fingers and background
             │
             ▼
-   EfficientNetV2-M + CBAM classifier (ONNX)   ← lesion-type classification
+   EfficientNetV2-M + CBAM classification (ONNX) ← identifies the lesion class
             │
             ▼
    MySQL (AWS RDS) records the result
             │
             ▼
-   LineBot FlexMessage returns the read + recommended specialty</pre>
-  <img class="shot" src="System_Architecture.png" alt="NDD system architecture">
-  <p class="caption">Architecture: front/back-end separation — Nginx reverse proxy + FastAPI inference service + MySQL records.</p>
+   LINE returns the result and the suggested specialty</pre>
+  <img class="shot" src="System_Architecture.png" alt="Nail Helper system architecture">
+  <p class="caption">Architecture: Nginx reverse proxy, the FastAPI inference service, and MySQL records.</p>
+
+  <h2>Development Process</h2>
+
+  <h3>1. Choice of model</h3>
+  <p>According to the comparison in the EfficientNetV2 paper, this model has fewer parameters and higher accuracy, and trains up to 5 to 11 times faster than other models, so it was chosen.</p>
+  <img class="shot" src="EfficientNetV2.png" alt="EfficientNetV2 compared with other models">
+  <p class="caption">Parameters and accuracy of EfficientNetV2 compared with other models (from the paper).</p>
+
+  <h3>2. Not enough photos of rare lesions</h3>
+  <p>Of the 21 classes including healthy nails, 15 rare lesion types had fewer than 30 photos each. These 15 were merged into one "rare lesion" class, and the suggested specialty was set to dermatology, where these lesions are most often seen.</p>
+  <img class="shot" src="Count.png" alt="Number of photos for common and rare lesions">
+  <p class="caption">Number of photos for common and rare lesions.</p>
+
+  <h3>3. The 7 classes after merging were still unbalanced</h3>
+  <p>The model leaned toward the classes with more photos, so Focal Loss was used to give more weight to the smaller classes.</p>
+
+  <h3>4. Checking which regions the model bases its reading on</h3>
+  <p>Score-CAM was used to show the regions the model looks at, and it showed that the model was not looking at the nail. So the photos were uploaded to Roboflow and the nail regions marked by hand. YOLOv8 was trained on these marks and used to rebuild all the photos to keep only the nail, and the classification model was then retrained on the rebuilt photos.</p>
+  <img class="shot" src="Score-CAM.png" alt="Score-CAM showing the regions the model looks at">
+  <p class="caption">Score-CAM showing the regions the model looks at.</p>
+  <img class="shot" src="Roboflow.png" alt="Marking nail regions by hand in Roboflow">
+  <p class="caption">Marking nail regions by hand in Roboflow.</p>
+
+  <h3>5. Unstable recognition at unusual angles and brightness</h3>
+  <p>Mixup and CutMix were used for data augmentation, which improved overfitting in specific conditions.</p>
+
+  <h3>6. Above 80% accuracy, some classes were still easily confused</h3>
+  <p>Confusion Matrix analysis showed that acral melanoma, clubbing and nail pitting were easily confused with each other, so more photos were added for these three classes.</p>
+  <img class="shot" src="Confusion_Matrix.png" alt="Confusion Matrix error analysis">
+  <p class="caption">Confusion Matrix: finding the classes most easily confused with each other.</p>
+
+  <h3>7. Looking at the basis of the model's judgment</h3>
+  <p>SHAP masking analysis was run on the input images to show the regions the model considers important.</p>
+  <img class="shot" src="SHAP.png" alt="Important regions shown by SHAP">
+  <p class="caption">SHAP: pixel-level importance.</p>
+
+  <h3>8. Lower accuracy on photos users actually took</h3>
+  <p>There was a large gap between photos taken in real conditions and the prepared photos. So a preprocessing step was added: each uploaded photo is first cropped by YOLOv8 Nano to keep only the nail, and then classified.</p>
+
+  <h3>9. Adding an attention module</h3>
+  <p>After the CBAM attention module was added, the classification evaluation averaged 95%, and the test with photos taken in real conditions rose to 86%.</p>
+
+  <h2>Limitations and Next Steps</h2>
+  <ul>
+    <li>The results are for reference only and cannot replace a physician's diagnosis.</li>
+    <li>The 15 rare lesion types were merged into one class because there were not enough photos, so they cannot be told apart further.</li>
+    <li>Possible next steps are recording each result, with the user's consent, to track changes, or adding information on nearby clinics.</li>
+    <li>The same flow (crop the target region first, then classify, and check which regions the model relies on) could be used for other appearance-based recognition tasks; this has not been verified.</li>
+  </ul>
 
   <h2>Tech Stack</h2>
   <table>
     <tr><th>Category</th><th>Stack</th></tr>
-    <tr><td>Nail detection</td><td>YOLOv8 Nano (auto-cropping, &lt; 200 ms average)</td></tr>
+    <tr><td>Nail detection</td><td>YOLOv8 Nano (crops the nail region, less than 200 ms on average)</td></tr>
     <tr><td>Lesion classification</td><td>EfficientNetV2 + CBAM attention module</td></tr>
-    <tr><td>Training framework</td><td>PyTorch (Focal Loss, Mixup / CutMix augmentation)</td></tr>
-    <tr><td>Interpretability</td><td>Score-CAM, SHAP, Confusion-Matrix error analysis</td></tr>
-    <tr><td>Backend deployment</td><td>ONNX model export + FastAPI + Uvicorn + Nginx on AWS EC2 / RDS (MySQL)</td></tr>
-    <tr><td>Interface</td><td>LineBot + FlexMessage</td></tr>
+    <tr><td>Training</td><td>PyTorch (Focal Loss, Mixup / CutMix augmentation)</td></tr>
+    <tr><td>Checking the basis of judgment</td><td>Score-CAM, SHAP, Confusion Matrix</td></tr>
+    <tr><td>Deployment</td><td>ONNX model conversion, FastAPI + Uvicorn + Nginx, hosted on AWS EC2 and RDS (MySQL)</td></tr>
+    <tr><td>Interface</td><td>LINE Bot + FlexMessage</td></tr>
   </table>
-
-  <h2>Key Results</h2>
-  <ul>
-    <li><strong>Average evaluation accuracy 95%; real-world accuracy 86%</strong> (user smartphone photos).</li>
-    <li>YOLOv8 cropping averages &lt; 200 ms; total end-to-end inference ≈ 1.5 seconds.</li>
-    <li>Stored records can be extended into personal diagnostic history and tracking.</li>
-  </ul>
-
-  <h2>Scope &amp; Next</h2>
-  <ul>
-    <li>Add nearby-clinic navigation after commercialization.</li>
-    <li>With user consent, build personal medical records to track changes over time.</li>
-    <li>Extend to other appearance-based medical recognition: skin lesions, wound care, etc.</li>
-  </ul>
-
-  <h2>Development Journey</h2>
-  <p>The development was not a straight line of successes but a chain of "problem → verify → fix". Key milestones:</p>
-
-  <h3>① How to plan the overall architecture?</h3>
-  <p><strong>Solution</strong>: front/back-end separation — Nginx as a reverse proxy on AWS EC2, FastAPI + Uvicorn as the app server, YOLOv8 for image cropping and EfficientNetV2-M for classification, results written to MySQL. Extensible, async-capable, and efficient to deploy — suitable for real-time AI on limited resources (diagram in "System Architecture" above).</p>
-
-  <h3>② Which model fits this task?</h3>
-  <p><strong>Solution</strong>: According to the EfficientNetV2 paper, it has fewer parameters and higher accuracy, with up to 5–11× faster training than alternatives, so it was chosen.</p>
-  <img class="shot" src="EfficientNetV2.png" alt="EfficientNetV2 model comparison">
-  <p class="caption">EfficientNetV2 vs. other models: parameters / accuracy.</p>
-
-  <h3>③ Fifteen rare lesion types with fewer than 30 photos each — now what?</h3>
-  <p><strong>Solution</strong>: During data collection, 15 of the 21 classes (21 including healthy nails) were rare lesion types with fewer than 30 samples each. They were merged into a single "rare/special lesion" class, and its recommended specialty was set to dermatology — where these lesions are most commonly seen.</p>
-  <img class="shot" src="Count.png" alt="Common vs. rare class distribution">
-  <p class="caption">Sample counts of common vs. rare lesion classes.</p>
-
-  <h3>④ The merged 7 classes were still imbalanced — the model favored the majority</h3>
-  <p><strong>Solution</strong>: Focal Loss to up-weight minority classes, preventing the majority classes from dominating the loss.</p>
-
-  <h3>⑤ Is the model actually looking at the nail?</h3>
-  <p><strong>Solution</strong>: Score-CAM visualization of the model's attention — verifying whether decisions were based on the nail lesion rather than fingers or background.</p>
-  <img class="shot" src="Score-CAM.png" alt="Score-CAM attention visualization">
-  <p class="caption">Score-CAM: visualizing where the model looks.</p>
-
-  <h3>⑥ Score-CAM revealed the model was NOT looking at the nail!</h3>
-  <p><strong>Solution</strong>: a manual annotation pipeline — upload the dataset to Roboflow, hand-label nail regions, train a YOLOv8 model on those labels, rebuild the entire dataset with nail-only crops, and retrain the classifier on the rebuilt images.</p>
-  <img class="shot" src="Roboflow.png" alt="Roboflow manual annotation">
-  <p class="caption">Roboflow manual labeling of nail regions.</p>
-
-  <h3>⑦ Unstable recognition under unusual angles and lighting</h3>
-  <p><strong>Solution</strong>: Mixup and CutMix data augmentation to strengthen generalization and fix scenario-specific overfitting.</p>
-
-  <h3>⑧ Above 80% accuracy, but specific classes still confused</h3>
-  <p><strong>Solution</strong>: Confusion-Matrix analysis showed frequent confusion among acral melanoma, clubbing, and nail pitting — targeted sample reinforcement for those three classes.</p>
-  <img class="shot" src="Confusion_Matrix.png" alt="Confusion Matrix error analysis">
-  <p class="caption">Confusion Matrix: locating the most-confused class pairs.</p>
-
-  <h3>⑨ How to inspect the model's evidence and improve explainability?</h3>
-  <p><strong>Solution</strong>: SHAP masking analysis on input images, visualizing pixel-level importance to increase trust and transparency.</p>
-  <img class="shot" src="SHAP.png" alt="SHAP importance visualization">
-  <p class="caption">SHAP: pixel-level importance visualization.</p>
-
-  <h3>⑩ Real user photos performed far worse than curated images</h3>
-  <p><strong>Solution</strong>: added a preprocessing step — every user upload is first cropped by YOLOv8 Nano to keep only the nail region, ensuring the classifier sees the right area.</p>
-
-  <h3>⑪ Late-stage: how to push accuracy further?</h3>
-  <p><strong>Solution</strong>: integrated the CBAM attention module to sharpen feature focus on lesion regions — average evaluation accuracy reached <strong>95%</strong>, real-world accuracy rose to <strong>86%</strong>.</p>
-  <img class="shot" src="Result.png" alt="Evaluation results">
-  <p class="caption">Evaluation results (95% average).</p>
-  <img class="shot" src="Test.png" alt="Real-world test accuracy">
-  <p class="caption">Real-world test accuracy (86%).</p>
 
   <footer>
     <a href="https://app.notion.com/p/Sean-Chuang-AI-Engineer-Portfolio-39537081de3380ed9db7c1f73e6b83e3">← Back to portfolio</a>
